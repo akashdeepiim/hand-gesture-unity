@@ -1,0 +1,26 @@
+{
+  "name": "com.gesturebridge.webgl",
+  "version": "1.0.0",
+  "displayName": "Gesture Bridge — Hand Gesture Control for WebGL",
+  "description": "Real-time hand gesture control for Unity WebGL builds. Uses MediaPipe hand tracking in the browser to detect fist, pinch, point, and two-hand gestures, then bridges the data into Unity via a jslib plugin. Supports orbit camera, zoom, pointer, click, grab, break-apart, and reset — all driven by hands.",
+  "unity": "2020.3",
+  "keywords": [
+    "gesture",
+    "hand-tracking",
+    "webgl",
+    "mediapipe",
+    "ar",
+    "input"
+  ],
+  "author": {
+    "name": "GestureBridge"
+  },
+  "license": "MIT",
+  "samples": [
+    {
+      "displayName": "Orbit Camera",
+      "description": "GestureCameraController that orbits around a target using fist-drag and pinch-zoom gestures.",
+      "path": "Samples~/OrbitCamera"
+    }
+  ]
+}

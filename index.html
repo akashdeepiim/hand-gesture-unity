@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en-us">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+    <title>Unity WebGL Player | WebXR</title>
+    <meta name="description" content="Macmillan WebXR">
+    <link rel="shortcut icon" href="MacmillanWebXR/TemplateData/favicon.ico">
+    <link rel="stylesheet" href="MacmillanWebXR/TemplateData/style.css">
+  </head>
+  <body>
+    <div id="unity-container">
+      <div id="unity-canvas-container" style="width: 100%; height: 100%;">
+        <canvas id="unity-canvas" tabindex="1" style="width: 100%; height: 100%;"></canvas>
+      </div>
+      <div id="unity-loading-bar">
+        <div id="unity-logo"></div>
+        <div id="unity-progress-bar-empty">
+          <div id="unity-progress-bar-full"></div>
+        </div>
+      </div>
+      <button id="enterar" value="Enter AR">AR</button>
+    </div>
+    <script>
+      var buildUrl = "Build";
+      var loaderUrl = buildUrl + "/MacmillanWebXR.loader.js";
+      var config = {
+        dataUrl: buildUrl + "/MacmillanWebXR.data",
+        frameworkUrl: buildUrl + "/MacmillanWebXR.framework.js",
+        codeUrl: buildUrl + "/MacmillanWebXR.wasm",
+        streamingAssetsUrl: "StreamingAssets",
+        companyName: "Macmillan",
+        productName: "WebXR",
+        productVersion: "0.1.0",
+        webglContextAttributes: { alpha: true, premultipliedAlpha: false },
+      };
+
+      var canvas = document.querySelector("#unity-canvas");
+      var loadingBar = document.querySelector("#unity-loading-bar");
+      var progressBarFull = document.querySelector("#unity-progress-bar-full");
+      var unityInstance = null;
+
+      function showError(msg) {
+        loadingBar.style.display = "none";
+        var el = document.createElement("div");
+        el.style.cssText = "position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.85);color:#fff;font:15px/1.5 system-ui,sans-serif;padding:24px;text-align:center;z-index:9999";
+        el.innerHTML = "<div style='max-width:420px'><b style='font-size:18px'>Unable to load 3D viewer</b><br><br>" +
+          msg + "<br><br><button onclick='this.parentElement.parentElement.remove()' style='padding:10px 24px;border-radius:8px;border:1px solid #555;background:#333;color:#fff;cursor:pointer;font-size:14px'>Dismiss</button></div>";
+        document.body.appendChild(el);
+      }
+
+      loadingBar.style.display = "block";
+
+      var script = document.createElement("script");
+      script.src = loaderUrl;
+      script.onload = function () {
+        createUnityInstance(canvas, config, function (progress) {
+          progressBarFull.style.width = 100 * progress + "%";
+        }).then(function (instance) {
+          unityInstance = instance;
+          loadingBar.style.display = "none";
+
+          try {
+            var gl = canvas.getContext("webgl2") || canvas.getContext("webgl");
+            if (gl) {
+              var _origClearColor = gl.clearColor.bind(gl);
+              gl.clearColor = function (r, g, b, a) {
+                _origClearColor(r, g, b, document.body.classList.contains("pseudo-ar") ? 0 : a);
+              };
+              var _origColorMask = gl.colorMask.bind(gl);
+              gl.colorMask = function (r, g, b, a) {
+                _origColorMask(r, g, b, document.body.classList.contains("pseudo-ar") ? true : a);
+              };
+            }
+          } catch (e) { console.warn("GL patch failed:", e); }
+
+          window.dispatchEvent(new CustomEvent("unity-ready", { detail: instance }));
+        }).catch(function (message) {
+          var text = "";
+          if (typeof message === "string") {
+            text = message;
+          } else if (message && typeof message.message === "string") {
+            text = message.message;
+          } else {
+            text = String(message || "Unknown error");
+          }
+          console.error("Unity load failed:", text, message);
+
+          var isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent);
+          var isMobile = isIOS || /Android/i.test(navigator.userAgent);
+          var lc = text.toLowerCase();
+
+          if (lc.indexOf("webassembly") !== -1 || lc.indexOf("compileerror") !== -1 || lc.indexOf("wasm") !== -1 || lc.indexOf("module's remaining size") !== -1) {
+            if (isIOS) {
+              text = "This 3D model is too large for <b>iOS Safari</b> to compile. " +
+                     "iOS has strict WebAssembly memory limits.<br><br>" +
+                     "Please open this page on a <b>desktop computer</b> using Chrome or Firefox for the best experience. " +
+                     "On Android, <b>Chrome</b> may also work.";
+            } else if (isMobile) {
+              text = "The 3D model failed to compile on this mobile browser. " +
+                     "Try closing other tabs to free memory, or open on a <b>desktop computer</b> using Chrome or Firefox.";
+            } else {
+              text = "WebAssembly compilation failed. Try reloading, or use a different browser (Chrome recommended).";
+            }
+          } else if (lc.indexOf("script error") !== -1 || text === "" || text === "null") {
+            if (isMobile) {
+              text = "This Unity WebGL build may not be compatible with your mobile browser. " +
+                     "Unity WebGL works best on <b>desktop Chrome or Firefox</b>. " +
+                     "On mobile, try <b>Chrome on Android</b>. iOS Safari has limited WebGL support.";
+            } else {
+              text = "A cross-origin script error occurred. Try reloading, or use Chrome/Firefox.";
+            }
+          }
+          showError(text);
+        });
+      };
+      script.onerror = function () {
+        showError("Failed to download the Unity engine. Check your internet connection and try reloading.");
+      };
+      document.body.appendChild(script);
+
+      var enterARButton = document.getElementById('enterar');
+      var arSupported = false;
+
+      document.addEventListener('onARSupportedCheck', function (event) {
+        arSupported = !!event.detail.supported;
+        enterARButton.dataset.supported = arSupported ? "yes" : "no";
+      }, false);
+
+      enterARButton.addEventListener('click', function (event) {
+        if (!unityInstance) return;
+        if (arSupported) {
+          try {
+            if (unityInstance.Module && unityInstance.Module.WebXR) {
+              unityInstance.Module.WebXR.toggleAR();
+            }
+          } catch (e) { console.warn('AR toggle failed:', e); }
+        } else {
+          window.dispatchEvent(new CustomEvent("xr-unsupported", { detail: { mode: "AR" } }));
+        }
+      }, false);
+
+    </script>
+
+    <!-- Gesture layer -->
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
